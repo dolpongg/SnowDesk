@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowDesk 사용법</title>
+<link rel="icon" href="{{icon}}">
+<style>
+  :root { --ink: #1f2a3d; --soft: #5b6a84; --line: #dbe3f0; --card: #ffffff; --accent: #2f6fd6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef3fb; color: var(--ink);
+         font: 16px/1.7 "Malgun Gothic", "Segoe UI", sans-serif; word-break: keep-all; }
+  header { background: linear-gradient(#1b2a4a, #3e5b95); color: #fff; padding: 40px 16px 28px; text-align: center; }
+  header h1 { margin: 0; font-size: 34px; display: flex; gap: 12px; justify-content: center; align-items: center; }
+  header img.icon { width: 44px; height: 44px; }
+  header p { margin: 8px 0 0; opacity: .85; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 14px 16px; }
+  nav a { background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px;
+          color: var(--accent); text-decoration: none; font-size: 14px; }
+  main { max-width: 720px; margin: 0 auto; padding: 0 16px 40px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-top: 18px; }
+  h2 { margin: 0 0 10px; font-size: 21px; }
+  figure { margin: 14px 0 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
+  figcaption { color: var(--soft); font-size: 13px; margin-top: 6px; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  kbd { font: inherit; background: #eaf1fd; border: 1px solid #c4d6f5; border-radius: 6px; padding: 0 7px; white-space: nowrap; }
+  .tip { background: #fff7e0; border-radius: 10px; padding: 10px 14px; margin-top: 14px; font-size: 14px; }
+  .menu { width: 250px; margin: 14px auto 0; border: 1px solid #c9ced8; border-radius: 8px; background: #fbfbfc;
+          box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 5px 0; font-size: 14px; }
+  .menu div { padding: 4px 18px 4px 30px; display: flex; justify-content: space-between; position: relative; }
+  .menu hr { border: 0; border-top: 1px solid #e2e5ea; margin: 5px 0; }
+  .menu .on::before { content: "✓"; position: absolute; left: 11px; }
+  .warn { max-width: 380px; margin: 14px auto 0; background: #0067c0; color: #fff; border-radius: 6px; padding: 18px 20px; font-size: 14px; }
+  .warn strong { display: block; font-size: 19px; margin-bottom: 8px; }
+  .warn u { font-weight: bold; }
+  .warn .button { margin-top: 16px; text-align: right; }
+  .warn .button span { border: 2px solid #fff; border-radius: 3px; padding: 3px 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; vertical-align: top; }
+  details { border-top: 1px solid var(--line); padding: 8px 0; }
+  summary { cursor: pointer; font-weight: bold; }
+  footer { color: var(--soft); font-size: 13px; text-align: center; padding: 0 16px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><img class="icon" src="{{icon}}" alt="">SnowDesk</h1>
+  <p>바탕화면에 눈이 내리고 쌓이는 Windows 프로그램</p>
+</header>
+<nav>
+  <a href="#start">시작하기</a><a href="#roll">눈덩이</a><a href="#build">눈사람</a>
+  <a href="#move">옮기기</a><a href="#destroy">던지기·부수기</a><a href="#plow">제설차</a><a href="#menu">메뉴</a><a href="#faq">사양·질문</a>
+</nav>
+<main>
+  <section>
+    <h2>이렇게 보여요</h2>
+    <ul>
+      <li><b>일하는 중</b>에는 눈이 창 밖에서만 내리고 <b>창 윗변과 작업 표시줄</b>에 쌓여요. 클릭은 모두 아래 창에 전달돼요.</li>
+      <li>창을 닫거나 내리면 그 위의 눈이 <b>후두둑 떨어져요.</b></li>
+      <li><b>창이 하나도 없는 모니터</b>에서는 눈놀이를 할 수 있어요. 다른 모니터에서 일하는 중이어도 돼요.</li>
+    </ul>
+    <figure><img src="{{intro}}" alt="창 위에 눈이 쌓이다가 창을 내리면 떨어지는 모습"><figcaption>창을 하나씩 내리는 모습</figcaption></figure>
+  </section>
+
+  <section id="start">
+    <h2>1. 시작하기</h2>
+    <ol>
+      <li>받은 압축 파일을 <b>먼저 풀어 주세요.</b></li>
+      <li><kbd>SnowDesk.exe</kbd>를 두 번 누르세요. 설치는 필요 없어요.</li>
+      <li>작업 표시줄 오른쪽에 눈사람 아이콘이 생겨요. 안 보이면 <kbd>^</kbd> 모양을 눌러 보세요.</li>
+    </ol>
+    <p>처음 실행할 때 아래와 비슷한 창이 뜰 수 있어요. 유료 코드 서명을 하지 않은 프로그램이라서예요.
+       공식 배포 페이지에서 받았고 믿을 수 있다면 <kbd>추가 정보</kbd> → <kbd>실행</kbd>을 누르세요.</p>
+    <div class="warn" role="img" aria-label="Windows의 PC 보호 창 예시">
+      <strong>Windows의 PC 보호</strong>
+      Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 차단했습니다. <u>추가 정보</u>
+      <div class="button"><span>실행 안 함</span></div>
+    </div>
+    <div class="tip">위 창은 이해를 돕는 예시 그림이에요. 회사 PC에서는 보안 정책 때문에 막힐 수 있으니, 그때는 담당 부서의 안내를 따르세요.</div>
+  </section>
+
+  <section id="roll">
+    <h2>2. 눈덩이 만들고 굴리기</h2>
+    <p>창이 없는 모니터에서 <b>쌓인 눈을 누르면</b> 눈덩이가 떠져요. 누른 채 <b>바닥을 따라 끌면</b> 지나간 길의 눈을 모으며 커져요.
+       지름이 <b>모니터 높이의 70%</b>가 될 때까지 키울 수 있어요.</p>
+    <figure><img src="{{roll}}" alt="눈덩이를 바닥에 굴려 키우는 모습"><figcaption>길게 굴릴수록 커져요</figcaption></figure>
+  </section>
+
+  <section id="build">
+    <h2>3. 눈사람 만들기</h2>
+    <ol>
+      <li>큰 눈덩이를 하나 만들어 바닥에 두세요. 화면 폭의 절반 넘게 넉넉히 굴려야 해요.</li>
+      <li>작은 눈덩이를 떠서 <b>큰 눈덩이 위에 살짝 올려놓으세요.</b></li>
+      <li>팔, 눈, 코, 모자가 차례로 붙고 손을 흔들거나 춤을 춰요.</li>
+    </ol>
+    <figure><img src="{{build}}" alt="눈덩이 위에 작은 눈덩이를 올려 눈사람을 만드는 모습"><figcaption>올려놓으면 눈사람이 돼요</figcaption></figure>
+    <p>트레이 메뉴의 <kbd>눈사람 만들기</kbd>로 바로 만들 수도 있어요. 다섯 종류가 있고, 최대 10개까지예요.</p>
+    <figure><img src="{{kinds}}" alt="눈사람 다섯 종류"><figcaption>빨간 모자 · 초록 목도리 · 양동이 모자 · 파란 털모자 · 신사 모자</figcaption></figure>
+    <p>아주 큰 눈덩이로 만들어 화면 위로 넘칠 때는 화면에 맞게 줄어들어요.
+       창에 가려지는 자리의 눈사람은 숨었다가, 창을 치우면 다시 보여요.</p>
+  </section>
+
+  <section id="move">
+    <h2>4. 눈사람 옮기기</h2>
+    <p>눈사람을 <b>누른 채 끌면</b> 옮겨져요. 다른 모니터로도 보낼 수 있어요. 놓으면 바닥에 내려앉아요.
+       <b>너무 높이</b>(화면 높이의 절반쯤보다 위) 들었다가 놓으면 부서져요.</p>
+    <figure><img src="{{move}}" alt="눈사람을 끌어 옮긴 뒤, 높이 들었다가 놓아 부서지는 모습"><figcaption>살짝 옮기면 괜찮고, 높이서 놓으면 부서져요</figcaption></figure>
+  </section>
+
+  <section id="destroy">
+    <h2>5. 던지기와 눈사람 부수기</h2>
+    <ul>
+      <li><b>던지기:</b> 눈덩이를 빠르게 끌다가 놓으세요. 벽에 튕기고, 세게 부딪히면 부서져요.</li>
+      <li><b>맞히기:</b> 던진 눈덩이가 눈사람에 맞으면 함께 부서져요.</li>
+      <li><b>두 번 클릭:</b> 눈사람을 두 번 클릭해도 부서져요.</li>
+    </ul>
+    <figure><img src="{{destroy}}" alt="눈덩이를 던져 눈사람을 맞히고, 다른 눈사람을 두 번 클릭해 부수는 모습"><figcaption>던져서 하나, 두 번 클릭해서 하나</figcaption></figure>
+  </section>
+
+  <section id="plow">
+    <h2>6. 제설차</h2>
+    <p>창이 없는 모니터에는 <b>왼쪽 아래에 제설차 그림</b>이 나타나요. 누르면 그 화면의 눈과 바닥의 눈덩이를 치워요.
+       눈사람은 남아요. 바탕화면 아이콘이 있으면 제설차 그림이 옆으로 비켜나요.</p>
+    <figure><img src="{{plow}}" alt="제설차 그림을 누르면 제설차가 지나가며 눈과 눈덩이를 치우는 모습"><figcaption>모든 화면을 치우려면 트레이의 제설차 부르기를 쓰세요</figcaption></figure>
+  </section>
+
+  <section id="menu">
+    <h2>7. 트레이 메뉴</h2>
+    <p>작업 표시줄 오른쪽의 눈사람 아이콘을 누르면 열려요.</p>
+    <div class="menu" role="img" aria-label="트레이 메뉴 예시">
+      <div>눈 멈추기</div><div><span>눈 양</span><span>▸</span></div><div class="on">창 위에도 쌓기</div><hr>
+      <div><span>눈사람 만들기</span><span>▸</span></div><div>제설차 부르기</div><div>쌓인 눈 치우기</div>
+      <div>눈사람 모두 치우기</div><hr><div>사용법</div><div>끝내기</div>
+    </div>
+    <table style="margin-top:16px">
+      <tr><th>눈 멈추기</th><td>새 눈을 멈춰요. 떠 있는 눈은 마저 떨어져요.</td></tr>
+      <tr><th>눈 양</th><td>조금 · 보통 · 펑펑</td></tr>
+      <tr><th>창 위에도 쌓기</th><td>끄면 작업 표시줄에만 쌓여요.</td></tr>
+      <tr><th>쌓인 눈 치우기</th><td>모든 눈과 눈덩이를 한 번에 없애요.</td></tr>
+      <tr><th>끝내기</th><td>프로그램을 끝내요. 눈사람도 사라져요.</td></tr>
+    </table>
+  </section>
+
+  <section id="faq">
+    <h2>사양과 자주 묻는 것</h2>
+    <table>
+      <tr><th>운영체제</th><td>Windows 10(버전 1703 이상) 또는 11, 64비트</td></tr>
+      <tr><th>그래픽·메모리</th><td>DirectX 11 지원 그래픽, 4GB 이상(권장 8GB). 추정값이에요.</td></tr>
+      <tr><th>확인한 환경</th><td>Windows 11, Intel i7-1355U 내장 그래픽, 모니터 2대 한 곳뿐이에요. Windows 10과 낮은 사양에서는 아직 확인하지 못했어요.</td></tr>
+    </table>
+    <details><summary>컴퓨터가 느려져요</summary><p>눈 양을 <kbd>조금</kbd>으로 바꾸거나 <kbd>끝내기</kbd>를 누르세요. 두 화면에 모두 바탕화면이 보일 때가 가장 부담이 커요(위 환경에서 CPU 약 2~4%, 그래픽 약 15~20%, 메모리 60~70MB).</p></details>
+    <details><summary>눈놀이가 안 돼요</summary><p>놀려는 모니터에 창이 하나도 없어야 해요. 옆 모니터의 창이 조금이라도 넘어와 있으면 안 될 수 있어요. 작은 바탕화면 위젯은 켜 둬도 돼요. <kbd>Win</kbd> + <kbd>D</kbd>를 눌러 보세요.</p></details>
+    <details><summary>눈사람이 안 보여요</summary><p>창에 가려지는 자리의 눈사람은 숨어요. 창을 내리면 다시 보여요.</p></details>
+    <details><summary>영상이나 게임을 볼 때는요?</summary><p>전체 화면 프로그램을 쓰면 눈이 숨어요. 다만 한 모니터에서 영상을 보면서 다른 창을 사용하면 영상 위에 눈이 내릴 수 있어요.</p></details>
+    <details><summary>눈이 멈췄어요</summary><p><kbd>사용법</kbd> 창을 연 채 트레이 메뉴를 열면 그 창을 닫을 때까지 멈춰요.</p></details>
+    <details><summary>내 컴퓨터에 무엇이 남나요?</summary><p>설정은 실행 파일 옆의 <kbd>snow.ini</kbd> 하나에 저장해요. 레지스트리 항목을 직접 만들지 않고, 배경화면을 바꾸지 않으며, 인터넷에 연결하지 않아요. 지우려면 끝낸 뒤 폴더를 삭제하세요.</p></details>
+  </section>
+</main>
+<footer>
+  움직이는 그림은 프로그램의 실제 그리기 코드로 연출한 예시 화면이에요.<br>
+  SnowDesk 1.1.0 · 무료로 사용할 수 있으며, 사용 중 생긴 문제에 대한 보증은 하지 않습니다.
+</footer>
+</body>
+</html>

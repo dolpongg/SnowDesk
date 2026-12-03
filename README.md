@@ -148,6 +148,20 @@
 
 그 밖의 문제는 **Issues**에 남겨 주세요.
 
+## 소스와 직접 빌드하기
+
+소스 코드는 [MIT 라이선스](LICENSE)로 공개합니다. 마음대로 쓰고 고치고 나눠도 돼요.
+
+- 언어와 도구: C++20, Win32, Direct2D / DirectComposition. 외부 라이브러리는 쓰지 않아요.
+- 필요한 것: Visual Studio 2022 Build Tools(C++ 도구)와 Windows SDK. Visual Studio Community도 돼요.
+- 빌드와 테스트는 한 줄이에요.
+
+```powershell
+.\build.ps1 -Test
+```
+
+결과물은 `build\Release\SnowDesk.exe`예요. 배포용 압축 파일은 `.\package.ps1`로 `dist` 폴더에 만들어요. 계산하는 부분은 `src/core`, Windows에 붙는 부분은 `src/win`, 테스트는 `tests`에 있어요.
+
 ---
 
-<sub>움직이는 그림은 프로그램의 실제 그리기 코드로 연출한 예시 화면이에요. · SnowDesk 1.1.0 · 무료로 사용할 수 있으며, 사용 중 생긴 문제에 대한 보증은 하지 않습니다.</sub>
+<sub>움직이는 그림은 프로그램의 실제 그리기 코드로 연출한 예시 화면이에요. · SnowDesk 1.1.0 · MIT 라이선스 · 사용 중 생긴 문제에 대한 보증은 하지 않습니다.</sub>
