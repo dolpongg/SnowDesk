@@ -172,7 +172,7 @@ struct Stage {
         g_dc->SetTransform(D2D1::Matrix3x2F::Identity());
         drawWallpaper();
         for (auto it = windows.rbegin(); it != windows.rend(); ++it) drawWindow(*it);
-        drawPiles(g_dc.Get(), g_graphics.d2dFactory.Get(), piles);
+        drawPiles(g_graphics, g_dc.Get(), piles);
         drawSnowmen(g_dc.Get(), snowmen.all(), covers);
         drawBalls(g_dc.Get(), play.balls(), covers);
         for (const Plow& p : plows) drawPlow(g_dc.Get(), p.pos());
