@@ -24,6 +24,9 @@ private:
     float left_ = 0, right_ = 0;  // ends of that floor
 };
 
+// Whether a plow is running on that floor.
+bool plowOn(const std::vector<Plow>& plows, uint64_t floor);
+
 // One running plow for every floor surface, so each monitor gets cleared.
 std::vector<Plow> startPlows(const std::vector<Surface>& surfaces);
 

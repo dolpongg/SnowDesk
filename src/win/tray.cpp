@@ -56,25 +56,49 @@ void Tray::showMenu(const MenuState& state) {
     HMENU menu = CreatePopupMenu();
     HMENU amount = CreatePopupMenu();
     HMENU snowmen = CreatePopupMenu();
+    HMENU seasons = CreatePopupMenu();
 
     const Amount a = state.settings.amount;
     item(amount, Command::AmountLight, L"조금", true, a == Amount::Light);
     item(amount, Command::AmountNormal, L"보통", true, a == Amount::Normal);
     item(amount, Command::AmountHeavy, L"펑펑", true, a == Amount::Heavy);
 
+    const SeasonMode seasonMode = state.settings.season;
+    item(seasons, Command::SeasonAuto, L"자동 (날짜에 맞춰)", true, seasonMode == SeasonMode::Auto);
+    item(seasons, Command::SeasonSpring, L"봄 (꽃잎)", true, seasonMode == SeasonMode::Spring);
+    item(seasons, Command::SeasonSummer, L"여름 (비)", true, seasonMode == SeasonMode::Summer);
+    item(seasons, Command::SeasonAutumn, L"가을 (은행잎)", true, seasonMode == SeasonMode::Autumn);
+    item(seasons, Command::SeasonWinter, L"겨울 (눈)", true, seasonMode == SeasonMode::Winter);
+
+    const bool winter = state.season == Season::Winter;
+    const bool autumn = state.season == Season::Autumn;
     const wchar_t* kinds[] = {L"빨간 모자", L"초록 목도리", L"양동이 모자", L"파란 털모자", L"신사 모자"};
+    const wchar_t* crows[] = {L"밀짚모자", L"빨간 두건", L"체크 셔츠", L"파란 모자", L"호박 머리"};
     for (int i = 0; i < 5; ++i) {
-        item(snowmen, static_cast<Command>(static_cast<int>(Command::MakeSnowman0) + i), kinds[i]);
+        item(snowmen, static_cast<Command>(static_cast<int>(Command::MakeSnowman0) + i), autumn ? crows[i] : kinds[i]);
     }
 
-    item(menu, Command::TogglePause, state.paused ? L"다시 내리기" : L"눈 멈추기");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(amount), L"눈 양");
+    // What falls gives the names: snow, petals, rain or ginkgo leaves.
+    const wchar_t* stop = L"눈 멈추기";
+    const wchar_t* howMuch = L"눈 양";
+    switch (state.season) {
+        case Season::Spring: stop = L"꽃잎 멈추기"; howMuch = L"꽃잎 양"; break;
+        case Season::Summer: stop = L"비 멈추기"; howMuch = L"비 양"; break;
+        case Season::Autumn: stop = L"은행잎 멈추기"; howMuch = L"은행잎 양"; break;
+        default: break;
+    }
+    item(menu, Command::TogglePause, state.paused ? L"다시 내리기" : stop);
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(amount), howMuch);
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(seasons), L"계절");
     item(menu, Command::ToggleOnWindows, L"창 위에도 쌓기", true, state.settings.onWindows);
     separator(menu);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snowmen), L"눈사람 만들기");
-    item(menu, Command::CallPlow, L"제설차 부르기");
-    item(menu, Command::ClearSnow, L"쌓인 눈 치우기");
-    item(menu, Command::ClearSnowmen, L"눈사람 모두 치우기");
+    if (winter || autumn) {
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snowmen), autumn ? L"허수아비 만들기" : L"눈사람 만들기");
+    } else {
+        DestroyMenu(snowmen);
+    }
+    if (winter) item(menu, Command::CallPlow, L"제설차 부르기");
+    if (winter || autumn) item(menu, Command::ClearSnowmen, autumn ? L"허수아비 모두 치우기" : L"눈사람 모두 치우기");
     separator(menu);
     item(menu, Command::Help, L"사용법");
     item(menu, Command::Quit, L"끝내기");

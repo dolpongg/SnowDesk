@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/windows_model.h"
+
 namespace snow {
 namespace {
 
@@ -78,19 +80,40 @@ void PileField::sync(const std::vector<Surface>& surfaces, float dt, std::vector
     surfaces_ = surfaces;
 }
 
-bool PileField::deposit(Vec2 prev, Vec2 now, float amount) {
+namespace {
+
+// The column the movement prev->now lands on at the top of its pile, or -1.
+int landingColumn(const Surface& s, const std::vector<float>& columns, Vec2 prev, Vec2 now) {
+    const bool visible = std::any_of(s.visible.begin(), s.visible.end(), [&](const Segment& g) {
+        return now.x >= g.l && now.x < g.r;
+    });
+    if (!visible) return -1;
+    const int i = columnAt(s, columns.size(), now.x);
+    if (i < 0) return -1;
+    const float top = s.y - columns[static_cast<size_t>(i)];
+    return prev.y < top && now.y >= top ? i : -1;
+}
+
+}  // namespace
+
+bool PileField::touches(Vec2 prev, Vec2 now) const {
     for (const Surface& s : surfaces_) {
-        const bool visible = std::any_of(s.visible.begin(), s.visible.end(), [&](const Segment& g) {
-            return now.x >= g.l && now.x < g.r;
-        });
-        if (!visible) continue;
+        const auto it = depth_.find(s.id);
+        if (it == depth_.end()) continue;
+        if (landingColumn(s, it->second, prev, now) >= 0) return true;
+    }
+    return false;
+}
+
+bool PileField::deposit(Vec2 prev, Vec2 now, float amount, float cap, bool floorOnly) {
+    for (const Surface& s : surfaces_) {
+        if (floorOnly && !(s.id & kFloorBit)) continue;
         std::vector<float>& columns = depth_[s.id];
-        const int i = columnAt(s, columns.size(), now.x);
+        const int i = landingColumn(s, columns, prev, now);
         if (i < 0) continue;
         float& d = columns[static_cast<size_t>(i)];
-        const float top = s.y - d;
-        const float limit = depthLimit(s, static_cast<size_t>(i));
-        if (!(prev.y < top && now.y >= top) || d >= limit) continue;
+        const float limit = depthLimit(s, static_cast<size_t>(i)) * cap;
+        if (d >= limit) continue;
         d = std::min(limit, d + amount);
         // Let snow slide sideways so piles stay rounded.
         for (int side : {-1, 1}) {
@@ -136,6 +159,12 @@ void PileField::clearRange(uint64_t id, float from, float to) {
     for (size_t i = 0; i < columns.size(); ++i) {
         const float x = centre(*s, i);
         if (x >= from && x < to) columns[i] = 0;
+    }
+}
+
+void PileField::dry(float amount) {
+    for (auto& [id, columns] : depth_) {
+        for (float& d : columns) d = std::max(0.0f, d - amount);
     }
 }
 

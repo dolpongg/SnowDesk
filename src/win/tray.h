@@ -7,14 +7,15 @@ namespace snow {
 
 enum class Command {
     TogglePause, AmountLight, AmountNormal, AmountHeavy, ToggleOnWindows,
+    SeasonAuto, SeasonWinter, SeasonSpring, SeasonSummer, SeasonAutumn,
     MakeSnowman0, MakeSnowman1, MakeSnowman2, MakeSnowman3, MakeSnowman4,
-    CallPlow, ClearSnow, ClearSnowmen, Help, Quit
+    CallPlow, ClearSnowmen, Help, Quit
 };
 
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kCommandBase = 100;
 
-struct MenuState { bool paused; Settings settings; };
+struct MenuState { bool paused; Settings settings; Season season; };
 
 class Tray {
 public:

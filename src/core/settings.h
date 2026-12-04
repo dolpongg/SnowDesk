@@ -3,6 +3,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/season.h"
 #include "core/types.h"
 
 namespace snow {
@@ -11,6 +12,7 @@ struct Settings {
     Amount amount = Amount::Normal;
     bool onWindows = true;
     bool firstRunDone = false;
+    SeasonMode season = SeasonMode::Auto;
 };
 
 Settings parseSettings(std::string_view text);

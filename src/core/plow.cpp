@@ -50,6 +50,10 @@ bool Plow::touches(Vec2 centre, float radius) const {
            centre.y + radius > pos_.y - kTruckHeight && centre.y - radius < pos_.y;
 }
 
+bool plowOn(const std::vector<Plow>& plows, uint64_t floor) {
+    return std::any_of(plows.begin(), plows.end(), [&](const Plow& p) { return p.active() && p.floor() == floor; });
+}
+
 std::vector<Plow> startPlows(const std::vector<Surface>& surfaces) {
     std::vector<Plow> plows;
     for (const Surface& s : surfaces) {

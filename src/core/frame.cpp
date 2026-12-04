@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/windows_model.h"
+
 namespace snow {
 namespace {
 
 constexpr float kMinGap = 4.0f;   // thinner strips of desktop are not worth drawing for
 constexpr float kMinDepth = 0.3f;  // the renderer skips shallower snow
-constexpr unsigned kReshapeMs = 250;
+constexpr unsigned kReshapeMs = 1000;
 
 bool overlap(const Rect& a, const Rect& b) { return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t; }
 
@@ -53,6 +55,27 @@ bool snowShows(const Screen& screen, const PileField& piles) {
 
 }  // namespace
 
+std::vector<Rect> hiddenFloorStrips(const PileField& piles, const std::vector<Screen>& screens) {
+    std::vector<Rect> strips;
+    for (const Surface& s : piles.surfaces()) {
+        if (!(s.id & kFloorBit)) continue;
+        const size_t index = static_cast<size_t>(s.id & ~kFloorBit);
+        if (index >= screens.size()) continue;
+        const float bottom = screens[index].bounds.b;
+        if (s.y >= bottom) continue;
+        // Walk along the floor, closing every stretch that no segment of it shows.
+        std::vector<Segment> shown = s.visible;
+        std::sort(shown.begin(), shown.end(), [](const Segment& a, const Segment& b) { return a.l < b.l; });
+        float at = s.left;
+        for (const Segment& g : shown) {
+            if (g.l > at) strips.push_back({at, s.y, g.l, bottom});
+            at = std::max(at, g.r);
+        }
+        if (at < s.right) strips.push_back({at, s.y, s.right, bottom});
+    }
+    return strips;
+}
+
 Rect snapOut(const Rect& r, float grid) {
     return {std::floor(r.l / grid) * grid, std::floor(r.t / grid) * grid, std::ceil(r.r / grid) * grid,
             std::ceil(r.b / grid) * grid};
@@ -66,20 +89,21 @@ unsigned iconQueryDelayMs(unsigned lastQueryMs) {
 }
 
 bool screenNeedsDrawing(const Screen& screen, const std::vector<Rect>& covers, const PileField& piles,
-                        const std::vector<Rect>& things) {
+                        const std::vector<Rect>& things, bool somethingFalls) {
     const bool occupied = std::any_of(things.begin(), things.end(),
                                       [&](const Rect& t) { return overlap(t, screen.bounds); });
-    return occupied || anyBare(screen.work, covers) || snowShows(screen, piles);
+    return occupied || (somethingFalls && anyBare(screen.work, covers)) || snowShows(screen, piles);
 }
 
 int frameRate(const FrameState& state) {
     if (state.resting) return 5;
     // Three or more monitors cost half as much again, so each frame gets rarer.
     const bool many = state.screens >= 3;
-    if (state.onBattery) return many ? 20 : 25;
+    if (state.onBattery) return 20;
     // Slowly falling snow looks fine at a lower rate; thrown balls and plows do not.
     if (state.fastMotion) return many ? 40 : 60;
-    return many ? 20 : 25;
+    // 30 and 20 divide a 60 Hz screen evenly; 25 shows every frame for 2 or 3 refreshes in turn (judder).
+    return many ? 20 : 30;
 }
 
 }  // namespace snow

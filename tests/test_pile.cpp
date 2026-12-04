@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/pile.h"
+#include "core/windows_model.h"
 #include "test.h"
 
 using namespace snow;
@@ -11,8 +12,8 @@ namespace {
 Surface ledge(uint64_t id, float left, float right, float y) {
     return {id, left, right, y, 18.0f, {{left, right}}};
 }
-bool drop(PileField& f, float x, uint64_t id, float y, float amount = 2.0f) {
-    return f.deposit({x, y - f.depthAt(id, x) - 50.0f}, {x, y - f.depthAt(id, x) + 1.0f}, amount);
+bool drop(PileField& f, float x, uint64_t id, float y, float amount = 2.0f, float cap = 1.0f) {
+    return f.deposit({x, y - f.depthAt(id, x) - 50.0f}, {x, y - f.depthAt(id, x) + 1.0f}, amount, cap);
 }
 void sync(PileField& f, std::vector<Surface> s, std::vector<Clump>& fallen, float dt = 0.1f) {
     f.sync(s, dt, fallen);
@@ -181,4 +182,68 @@ TEST(outline_depth_snaps_to_quarter_pixels) {
     CHECK(outlineDepth(5.0f) == 5.0f);
     CHECK(outlineDepth(5.02f) == 5.0f);
     CHECK(outlineDepth(5.2f) == 5.25f);
+}
+
+TEST(touches_matches_deposit_but_leaves_columns_unchanged) {
+    PileField f;
+    std::vector<Clump> fallen;
+    sync(f, {ledge(1, 0, 400, 300)}, fallen);
+    const Vec2 above{200, 100}, onto{200, 301};
+    CHECK(f.touches(above, onto));
+    CHECK_NEAR(f.depthAt(1, 200), 0.0f, 1e-6f);
+    CHECK(!f.touches({200, 100}, {200, 200}));  // still in the air
+    CHECK(!f.touches({500, 100}, {500, 301}));  // beside the ledge
+    CHECK(f.deposit(above, onto, 2.0f));
+    CHECK_NEAR(f.depthAt(1, 200), 2.0f, 1e-6f);
+}
+
+TEST(touches_hidden_segment_is_a_miss) {
+    PileField f;
+    std::vector<Clump> fallen;
+    Surface s = ledge(1, 0, 400, 300);
+    s.visible = {{0, 100}};
+    sync(f, {s}, fallen);
+    CHECK(!f.touches({200, 100}, {200, 301}));
+    CHECK(f.touches({50, 100}, {50, 301}));
+}
+
+TEST(touches_still_true_on_a_full_pile) {
+    PileField f;
+    std::vector<Clump> fallen;
+    sync(f, {ledge(1, 0, 400, 300)}, fallen);
+    for (int i = 0; i < 100; ++i) drop(f, 200, 1, 300);
+    const float depth = f.depthAt(1, 200);
+    CHECK(f.touches({200, 300 - depth - 40}, {200, 300 - depth + 1}));
+}
+
+TEST(capped_deposit_stops_at_a_share_of_the_limit) {
+    PileField f;
+    std::vector<Clump> fallen;
+    sync(f, {ledge(1, 0, 400, 300)}, fallen);
+    for (int i = 0; i < 200; ++i) drop(f, 100, 1, 300, 1.0f, 0.1f);
+    CHECK(f.depthAt(1, 100) > 0);
+    CHECK(f.depthAt(1, 100) <= 18.0f * 0.1f + 0.001f);
+}
+
+TEST(floor_only_deposit_ignores_windows) {
+    PileField f;
+    std::vector<Clump> fallen;
+    Surface floor = ledge(kFloorBit | 1, 0, 400, 300);
+    sync(f, {ledge(1, 0, 400, 300)}, fallen);
+    CHECK(!f.deposit({100, 200}, {100, 301}, 1.0f, 1.0f, true));
+    PileField g;
+    sync(g, {floor}, fallen);
+    CHECK(g.deposit({100, 200}, {100, 301}, 1.0f, 1.0f, true));
+}
+
+TEST(dry_lowers_every_column_and_stops_at_zero) {
+    PileField f;
+    std::vector<Clump> fallen;
+    sync(f, {ledge(1, 0, 400, 300)}, fallen);
+    drop(f, 100, 1, 300, 2.0f);
+    const float before = f.depthAt(1, 100);
+    f.dry(0.5f);
+    CHECK(f.depthAt(1, 100) < before);
+    f.dry(100.0f);
+    CHECK(f.depthAt(1, 100) == 0);
 }

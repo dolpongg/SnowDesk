@@ -329,3 +329,22 @@ TEST(snowman_is_behind_a_window_that_covers_its_spot) {
     CHECK(!isBehind(box, {{200, 700, 468, 1040}}));   // an 8px overhang, as from the next monitor
     CHECK(!isBehind(box, {}));
 }
+
+TEST(a_scarecrow_can_be_moved_again_and_again) {
+    PileField f = snowy();
+    PlayWorld w;
+    Snowmen s;
+
+    w.step(0, kScreens);
+    s.add(kSnowmanKinds + 2, {900, 1040}, 40, 28);
+    for (float x : {500.0f, 1200.0f, 300.0f}) {
+        CHECK(w.press({s.all()[0].base.x, s.all()[0].base.y - 60}, 0, f, &s));
+        w.drag({x, 800}, 0.5);
+        w.release(1.0);
+        settle(w, s);
+        CHECK(s.all().size() == 1);
+        if (s.all().empty()) return;
+        CHECK_NEAR(s.all()[0].base.x, x, 0.01f);
+        CHECK(!s.moving());
+    }
+}
