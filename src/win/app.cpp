@@ -9,6 +9,7 @@
 #include "core/pacer.h"
 #include "core/windows_model.h"
 #include "win/desktop_icons.h"
+#include "win/festive.h"
 #include "win/window_tracker.h"
 
 namespace snow {
@@ -34,6 +35,8 @@ constexpr wchar_t kHelp[] =
     L"  • 눈사람은 끌어서 옮길 수 있어요. 너무 높이서 놓으면 부서져요\n"
     L"  • 눈사람은 눈덩이를 던져 맞히거나 두 번 클릭해도 부서져요\n"
     L"  • 왼쪽 아래 제설차 그림을 누르면 그 모니터의 눈을 치워요\n\n"
+    L"12월 24일과 25일에는 루돌프를 탄 산타 할아버지가 선물을 나눠 주러 다녀요.\n"
+    L"1월 1일부터 8일까지는 학이 날고, 눈 사이로 돈이 내리고, 제설차 대신 꼬마들이 눈을 쓸어요.\n\n"
     L"설정과 끝내기는 트레이의 아이콘 메뉴에 있어요.";
 
 // Set by the window event hook, which runs on this same thread.
@@ -46,6 +49,13 @@ void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LON
     g_windowEvent = true;
     // Do not wait for the next frame, which may be held up by a slow shell.
     if ((event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZEEND) && g_windowShown) g_windowShown();
+}
+
+// Whether today is one of the days that the given test knows.
+bool today(bool (*special)(int month, int day)) {
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    return special(now.wMonth, now.wDay);
 }
 
 std::filesystem::path iniPath() {
@@ -77,6 +87,10 @@ void addPileHits(const PileField& piles, std::vector<Rect>& hit) {
 }
 
 }  // namespace
+
+App::~App() {
+    if (iconThread_.joinable()) iconThread_.join();
+}
 
 int App::run(HINSTANCE instance) {
     settingsPath_ = iniPath();
@@ -118,6 +132,8 @@ int App::run(HINSTANCE instance) {
                                           TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     if (!timer) return 1;
+    // On a busy PC a thread with this little to do is woken up to 15 ms late, which shows as a hitch.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     QueryPerformanceFrequency(&frequency_);
     QueryPerformanceCounter(&last_);
 
@@ -200,7 +216,8 @@ void App::tick() {
     present(raise);
 }
 
-// Bounds of everything besides lying snow and flakes that is drawn.
+// Bounds of everything drawn besides lying snow, flakes and what flies behind the windows.
+// Those show only where the desktop is bare, and such a screen is drawn anyway.
 std::vector<Rect> App::drawnThings() const {
     std::vector<Rect> things;
     for (const Snowman& m : snowmen_.all()) {
@@ -214,7 +231,7 @@ std::vector<Rect> App::drawnThings() const {
     }
     for (const Plow& plow : plows_) {
         const Vec2 at = plow.pos();
-        things.push_back({at.x - 46, at.y - 56, at.x + 46, at.y});
+        things.push_back({at.x - 70, at.y - 64, at.x + 70, at.y});
     }
     for (const Clump& c : clumps_) {
         if (isCovered(c.pos, c.size, covers_)) continue;
@@ -242,6 +259,8 @@ void App::present(bool raise) {
     }
 }
 
+bool App::newYear() const { return settings_.newYear && today(isNewYearDay); }
+
 int App::fps() const {
     const bool shown = std::any_of(overlays_.begin(), overlays_.end(),
                                    [](const auto& overlay) { return overlay->visible(); });
@@ -249,7 +268,9 @@ int App::fps() const {
                          (!overlays_.empty() && !shown);
     const int drawn = static_cast<int>(
         std::count_if(overlays_.begin(), overlays_.end(), [](const auto& overlay) { return overlay->visible(); }));
-    return frameRate({resting, system_.onBattery, play_.moving() || snowmen_.moving() || !plows_.empty(), drawn});
+    // The children walk slowly enough for the usual rate.
+    const bool truck = std::any_of(plows_.begin(), plows_.end(), [](const Plow& plow) { return !plow.kids(); });
+    return frameRate({resting, system_.onBattery, play_.moving() || snowmen_.moving() || truck, drawn});
 }
 
 void App::refreshWindows(ULONGLONG ms) {
@@ -331,11 +352,28 @@ void App::setPlay(bool play) {
 void App::updateInput(ULONGLONG ms) {
     if (!playing_ || ms - lastInput_ < kInputMs) return;
     lastInput_ = ms;
-    if (lastIcons_ == 0 || ms - lastIcons_ >= iconDelay_) {
-        icons_ = desktopIconRects();
+    if (iconThread_.joinable() && iconDone_.load(std::memory_order_acquire)) {
+        iconThread_.join();
+        icons_ = std::move(iconResult_);
         lastIcons_ = GetTickCount64();
-        iconDelay_ = iconQueryDelayMs(static_cast<unsigned>(lastIcons_ - ms));
+        iconDelay_ = iconQueryDelayMs(iconTook_);
     }
+    if (!iconThread_.joinable() && (lastIcons_ == 0 || ms - lastIcons_ >= iconDelay_)) {
+        iconDone_.store(false, std::memory_order_relaxed);
+        iconThread_ = std::thread([this] {
+            const ULONGLONG start = GetTickCount64();
+            if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+                iconResult_ = desktopIconRects();
+                CoUninitialize();
+            } else {
+                iconResult_.clear();
+            }
+            iconTook_ = static_cast<unsigned>(GetTickCount64() - start);
+            iconDone_.store(true, std::memory_order_release);
+        });
+    }
+    // Until the first answer arrives nothing is known about the icons, so the shape waits for it.
+    if (lastIcons_ == 0) return;
     std::vector<Rect> hit;
     addPileHits(piles_, hit);
     for (const Ball& b : play_.balls()) hit.push_back(ballHitRect(b, screens_));
@@ -351,7 +389,11 @@ void App::updateInput(ULONGLONG ms) {
     // Asking the shell for icons pumps messages, so the state may have changed meanwhile.
     if (!playing_) return;
     hit_ = std::move(hit);
-    shapeInput(false);
+    // Once a snowman or snowball has come to rest, make the click area follow at once instead of waiting.
+    const bool moving = snowmen_.moving() || play_.moving();
+    const bool settled = thingsMoving_ && !moving;
+    thingsMoving_ = moving;
+    shapeInput(settled);
 }
 
 double App::seconds() const {
@@ -381,7 +423,7 @@ void App::pointer(Vec2 at, Pointer what) {
             for (const Surface& s : piles_.surfaces()) {
                 if (s.id == (kFloorBit | screen)) floor.push_back(s);
             }
-            sendPlows(plows_, floor);
+            sendPlows(plows_, floor, newYear());
             return;
         }
         if (what == Pointer::DoubleClick) {
@@ -419,6 +461,10 @@ void App::simulate(float dt) {
     clumps_.insert(clumps_.end(), play_.debris().begin(), play_.debris().end());
     play_.debris().clear();
     std::erase_if(plows_, [](const Plow& plow) { return !plow.active(); });
+    santa_.step(dt, screens_, settings_.santa && today(isSantaDay));
+    const bool festive = newYear();
+    cranes_.step(dt, screens_, festive);
+    money_.step(dt, screens_, festive && !paused_);
     for (Clump& c : clumps_) {
         c.pos.y += (140.0f + c.size * 40.0f) * step + kGravity * step * step;
         c.size -= step * 1.2f;
@@ -430,16 +476,29 @@ void App::simulate(float dt) {
 }
 
 void App::draw(ID2D1DeviceContext* dc, const Rect& view) {
-    drawPiles(*graphics_, dc, piles_);
-    drawSnowmen(dc, snowmen_.all(), covers_);
-    drawBalls(dc, play_.balls(), covers_);
-    for (const Plow& plow : plows_) drawPlow(dc, plow.pos());
     // Falling snow also stays off widgets.
     std::vector<Rect> shade = covers_;
     shade.insert(shade.end(), floating_.begin(), floating_.end());
+    drawCranes(dc, cranes_, view, shade);
+    drawSanta(dc, santa_, view, shade);
+    drawPiles(*graphics_, dc, piles_, view);
+    drawSnowmen(dc, snowmen_.all(), covers_);
+    drawBalls(dc, play_.balls(), covers_);
+    for (const Plow& plow : plows_) {
+        if (plow.kids()) {
+            drawSweepers(dc, plow.pos());
+        } else {
+            drawPlow(dc, plow.pos());
+        }
+    }
+    // Nothing falls on through a taskbar whose floor line a maximized window has hidden.
+    const std::vector<Rect> shut = hiddenFloorStrips(piles_, screens_);
+    shade.insert(shade.end(), shut.begin(), shut.end());
     drawClumps(dc, clumps_, shade);
+    drawMoney(dc, money_, view, shade);
     drawFlakes(*graphics_, dc, snowfall_.flakes(), view, shade);
-    for (const auto& [screen, button] : buttons_) drawPlowButton(dc, button);
+    drawGifts(dc, santa_, view, shade);
+    for (const auto& [screen, button] : buttons_) drawPlowButton(dc, button, newYear());
 }
 
 void App::save() { saveSettings(settingsPath_, settings_); }
@@ -483,7 +542,7 @@ void App::command(Command c) {
             break;
         }
         case Command::CallPlow:
-            sendPlows(plows_, piles_.surfaces());
+            sendPlows(plows_, piles_.surfaces(), newYear());
             break;
         case Command::ClearSnow:
             piles_.clear();
@@ -491,6 +550,18 @@ void App::command(Command c) {
             break;
         case Command::ClearSnowmen:
             snowmen_.clear();
+            break;
+        case Command::ToggleSanta:
+            // Turned on again, he sets off within seconds.
+            settings_.santa = !settings_.santa;
+            santa_.clear();
+            save();
+            break;
+        case Command::ToggleNewYear:
+            settings_.newYear = !settings_.newYear;
+            cranes_.clear();
+            money_.clear();
+            save();
             break;
         case Command::Help:
             showHelp();
@@ -525,7 +596,7 @@ LRESULT App::handle(UINT message, WPARAM wp, LPARAM lp) {
     switch (message) {
         case kTrayMessage:
             if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_LBUTTONUP) {
-                tray_.showMenu({paused_, settings_});
+                tray_.showMenu({paused_, settings_, today(isSantaDay), today(isNewYearDay)});
             }
             return 0;
         case WM_COMMAND:

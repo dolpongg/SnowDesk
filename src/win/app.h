@@ -1,13 +1,17 @@
 #pragma once
 #include <windows.h>
 
+#include <atomic>
 #include <filesystem>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "core/pile.h"
 #include "core/play.h"
+#include "core/new_year.h"
 #include "core/plow.h"
+#include "core/santa.h"
 #include "core/settings.h"
 #include "core/snowfall.h"
 #include "core/snowman.h"
@@ -20,6 +24,7 @@ namespace snow {
 
 class App {
 public:
+    ~App();
     int run(HINSTANCE instance);
 
 private:
@@ -35,6 +40,7 @@ private:
     void present(bool raise);
     std::vector<Rect> drawnThings() const;
     int fps() const;
+    bool newYear() const;  // it is, and its decorations are wanted
     void setClear(std::vector<bool> clear);
     void setPlay(bool play);
     void shapeInput(bool urgent = false);
@@ -61,6 +67,9 @@ private:
     PileField piles_;
     std::vector<Clump> clumps_;
     std::vector<Plow> plows_;
+    Santa santa_;
+    Cranes cranes_;
+    MoneyFall money_;
     SystemState system_;
     bool windowsChanged_ = true;
     bool hidden_ = false;
@@ -77,9 +86,16 @@ private:
     std::vector<Rect> covers_;    // windows that falling snow stays out of
     std::vector<Rect> floating_;  // desktop widgets
     std::vector<std::pair<size_t, Rect>> buttons_;  // plow button per screen index
+    // Asking the shell for the icons takes tens of milliseconds, so it is done on a thread of its own
+    // (an apartment thread: the shell does not answer a free-threaded caller) and picked up later.
+    std::thread iconThread_;
+    std::atomic<bool> iconDone_{false};
+    std::vector<Rect> iconResult_;
+    unsigned iconTook_ = 0;
     ULONGLONG lastIcons_ = 0;
-    unsigned iconDelay_ = 1000;
+    unsigned iconDelay_ = 5000;
     ULONGLONG lastInput_ = 0;
+    bool thingsMoving_ = false;  // for noticing the moment they come to rest
 };
 
 }  // namespace snow

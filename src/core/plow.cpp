@@ -9,6 +9,7 @@ namespace snow {
 namespace {
 
 constexpr float kSpeed = 300.0f;
+constexpr float kKidsSpeed = 110.0f;
 constexpr float kHalfLength = 60.0f;
 constexpr float kBladeReach = 30.0f;
 constexpr float kTruckHalf = 46.0f;
@@ -21,7 +22,8 @@ constexpr float kIconGap = 8.0f;
 
 }  // namespace
 
-void Plow::start(const Surface& floor) {
+void Plow::start(const Surface& floor, bool kids) {
+    kids_ = kids;
     active_ = true;
     floor_ = floor.id;
     pos_ = {floor.left - kHalfLength, floor.y};
@@ -33,7 +35,7 @@ void Plow::step(float dt, PileField& piles) {
     if (!active_) return;
     for (const Surface& s : piles.surfaces()) {
         if (s.id != floor_) continue;
-        pos_.x += kSpeed * std::clamp(dt, 0.0f, 0.1f);
+        pos_.x += (kids_ ? kKidsSpeed : kSpeed) * std::clamp(dt, 0.0f, 0.1f);
         pos_.y = s.y;
         left_ = s.left;
         right_ = s.right;
@@ -50,18 +52,18 @@ bool Plow::touches(Vec2 centre, float radius) const {
            centre.y + radius > pos_.y - kTruckHeight && centre.y - radius < pos_.y;
 }
 
-std::vector<Plow> startPlows(const std::vector<Surface>& surfaces) {
+std::vector<Plow> startPlows(const std::vector<Surface>& surfaces, bool kids) {
     std::vector<Plow> plows;
     for (const Surface& s : surfaces) {
         if (!(s.id & kFloorBit)) continue;
         plows.emplace_back();
-        plows.back().start(s);
+        plows.back().start(s, kids);
     }
     return plows;
 }
 
-void sendPlows(std::vector<Plow>& running, const std::vector<Surface>& surfaces) {
-    for (Plow& plow : startPlows(surfaces)) {
+void sendPlows(std::vector<Plow>& running, const std::vector<Surface>& surfaces, bool kids) {
+    for (Plow& plow : startPlows(surfaces, kids)) {
         const bool busy = std::any_of(running.begin(), running.end(),
                                       [&](const Plow& other) { return other.floor() == plow.floor(); });
         if (!busy) running.push_back(plow);

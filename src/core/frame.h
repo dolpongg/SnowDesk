@@ -13,6 +13,10 @@ unsigned iconQueryDelayMs(unsigned lastQueryMs);
 bool screenNeedsDrawing(const Screen& screen, const std::vector<Rect>& covers, const PileField& piles,
                         const std::vector<Rect>& things);
 
+// Where a floor line is hidden (by a maximized window), what falls would drop on through the taskbar
+// to the screen edge. These strips, from the floor line down, are to be kept clear of falling things.
+std::vector<Rect> hiddenFloorStrips(const PileField& piles, const std::vector<Screen>& screens);
+
 // Rounds a rectangle outward to a grid, so a thing that moves a few pixels keeps the same shape.
 Rect snapOut(const Rect& r, float grid);
 

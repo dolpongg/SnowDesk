@@ -109,6 +109,27 @@ bool isCovered(Vec2 at, float radius, const std::vector<Rect>& covers) {
     });
 }
 
+std::vector<Rect> uncovered(const Rect& whole, const std::vector<Rect>& covers) {
+    std::vector<Rect> left{whole};
+    for (const Rect& c : covers) {
+        std::vector<Rect> next;
+        for (const Rect& p : left) {
+            if (c.l >= p.r || c.r <= p.l || c.t >= p.b || c.b <= p.t) {
+                next.push_back(p);
+                continue;
+            }
+            const float top = std::max(p.t, c.t);
+            const float bottom = std::min(p.b, c.b);
+            if (c.t > p.t) next.push_back({p.l, p.t, p.r, c.t});
+            if (c.l > p.l) next.push_back({p.l, top, c.l, bottom});
+            if (c.r < p.r) next.push_back({c.r, top, p.r, bottom});
+            if (c.b < p.b) next.push_back({p.l, c.b, p.r, p.b});
+        }
+        left = std::move(next);
+    }
+    return left;
+}
+
 bool isBehind(const Rect& thing, const std::vector<Rect>& covers) {
     return std::any_of(covers.begin(), covers.end(), [&](const Rect& r) {
         return std::min(r.r, thing.r) - std::max(r.l, thing.l) >= kOnScreen &&

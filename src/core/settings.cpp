@@ -23,6 +23,10 @@ Settings parseSettings(std::string_view text) {
             s.onWindows = value == "1";
         } else if (key == "first_run_done" && (value == "0" || value == "1")) {
             s.firstRunDone = value == "1";
+        } else if (key == "santa" && (value == "0" || value == "1")) {
+            s.santa = value == "1";
+        } else if (key == "new_year" && (value == "0" || value == "1")) {
+            s.newYear = value == "1";
         }
     }
     return s;
@@ -37,6 +41,10 @@ std::string serializeSettings(const Settings& s) {
     out += s.onWindows ? "1" : "0";
     out += "\nfirst_run_done=";
     out += s.firstRunDone ? "1" : "0";
+    out += "\nsanta=";
+    out += s.santa ? "1" : "0";
+    out += "\nnew_year=";
+    out += s.newYear ? "1" : "0";
     out += "\n";
     return out;
 }

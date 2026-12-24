@@ -11,6 +11,8 @@ struct Settings {
     Amount amount = Amount::Normal;
     bool onWindows = true;
     bool firstRunDone = false;
+    bool santa = true;    // on the days he comes
+    bool newYear = true;  // cranes, money and children with brooms, on the first days of January
 };
 
 Settings parseSettings(std::string_view text);

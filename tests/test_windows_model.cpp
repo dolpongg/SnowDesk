@@ -220,3 +220,21 @@ TEST(clicks_are_only_taken_on_clear_monitors) {
     CHECK(kept[1].l == -50 && kept[1].r == 0);  // cut at the busy monitor's edge
     CHECK(clipToScreens(hit, kTwo, {}).empty());
 }
+
+TEST(uncovered_keeps_what_no_window_hides) {
+    const Rect whole{0, 0, 100, 100};
+    auto area = [](const std::vector<Rect>& parts) {
+        float sum = 0;
+        for (const Rect& p : parts) sum += (p.r - p.l) * (p.b - p.t);
+        return sum;
+    };
+    CHECK(uncovered(whole, {}).size() == 1);
+    CHECK(uncovered(whole, {{100, 0, 200, 100}}).size() == 1);  // only touching
+    CHECK(uncovered(whole, {{-10, -10, 110, 110}}).empty());
+    CHECK(area(uncovered(whole, {{40, 40, 60, 60}})) == 9600);
+    CHECK(area(uncovered(whole, {{-50, 0, 50, 200}})) == 5000);
+    CHECK(area(uncovered(whole, {{0, 0, 60, 100}, {40, 0, 100, 50}})) == 2000);  // windows overlapping each other
+    for (const Rect& p : uncovered(whole, {{40, 40, 60, 60}, {0, 0, 10, 100}})) {
+        CHECK(!isCovered({(p.l + p.r) / 2, (p.t + p.b) / 2}, 0, {{40, 40, 60, 60}, {0, 0, 10, 100}}));
+    }
+}

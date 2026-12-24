@@ -8,6 +8,6 @@ add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 
 set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 file(GLOB CORE_SOURCES CONFIGURE_DEPENDS ${ROOT}/src/core/*.cpp)
-add_executable(studio studio.cpp ${ROOT}/src/win/renderer.cpp ${CORE_SOURCES})
+add_executable(studio studio.cpp ${ROOT}/src/win/renderer.cpp ${ROOT}/src/win/festive.cpp ${CORE_SOURCES})
 target_include_directories(studio PRIVATE ${ROOT}/src)
 target_link_libraries(studio PRIVATE d3d11 d2d1 dxgi dcomp)

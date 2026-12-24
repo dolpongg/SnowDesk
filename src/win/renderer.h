@@ -28,8 +28,15 @@ struct Graphics {
     ComPtr<ID2D1Bitmap1> flake;       // one flake, drawn once and stamped many times
     ComPtr<ID2D1SpriteBatch> sprites;  // null where Direct2D cannot batch
     std::vector<D2D1_RECT_F> spots;
-    // Outline of each pile, rebuilt only when its look changes (key from outlineKey).
-    struct PileShape { uint64_t key = 0; ComPtr<ID2D1PathGeometry> path; };
+    // Each pile, rebuilt only when its look changes (key from outlineKey). The realizations are the
+    // finished triangles kept on the GPU, which spare working the outline out every frame. Making them
+    // costs several frames' worth, so only a pile that has stopped changing gets them.
+    struct PileShape {
+        uint64_t key = 0;
+        ComPtr<ID2D1PathGeometry> path;
+        int draws = 0;  // since it last changed
+        ComPtr<ID2D1GeometryRealization> fill, rim;
+    };
     std::map<uint64_t, PileShape> pileShapes;
     bool create();
 };
@@ -37,13 +44,15 @@ struct Graphics {
 // Only the flakes inside view and clear of the covering windows are drawn.
 void drawFlakes(Graphics& graphics, ID2D1DeviceContext* dc, const std::vector<Flake>& flakes, const Rect& view,
                 const std::vector<Rect>& covers);
-void drawPiles(Graphics& graphics, ID2D1DeviceContext* dc, const PileField& piles);
+// Only the piles that reach into view are drawn.
+void drawPiles(Graphics& graphics, ID2D1DeviceContext* dc, const PileField& piles, const Rect& view);
 void drawClumps(ID2D1DeviceContext* dc, const std::vector<Clump>& clumps, const std::vector<Rect>& covers);
 // at is the bottom centre of the truck.
 void drawPlow(ID2D1DeviceContext* dc, Vec2 at);
 void drawBalls(ID2D1DeviceContext* dc, const std::vector<Ball>& balls, const std::vector<Rect>& covers);
 void drawSnowmen(ID2D1DeviceContext* dc, const std::vector<Snowman>& snowmen,
                  const std::vector<Rect>& covers = {});
-void drawPlowButton(ID2D1DeviceContext* dc, const Rect& at);
+// kids: the children with brooms stand there in place of the truck.
+void drawPlowButton(ID2D1DeviceContext* dc, const Rect& at, bool kids = false);
 
 }  // namespace snow

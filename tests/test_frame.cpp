@@ -25,9 +25,9 @@ PileField piled(const Surface& surface) {
 
 }  // namespace
 
-TEST(quick_icon_queries_repeat_every_second) {
-    CHECK(iconQueryDelayMs(16) == 1000);
-    CHECK(iconQueryDelayMs(100) == 1000);
+TEST(quick_icon_queries_repeat_every_five_seconds) {
+    CHECK(iconQueryDelayMs(16) == 5000);
+    CHECK(iconQueryDelayMs(100) == 5000);
 }
 
 TEST(slow_icon_queries_back_off) { CHECK(iconQueryDelayMs(101) == 10000); }
@@ -74,9 +74,9 @@ TEST(hidden_or_empty_snow_does_not_count) {
 }
 
 TEST(frame_rate_follows_what_is_happening) {
-    CHECK(frameRate({false, false, false}) == 25);
+    CHECK(frameRate({false, false, false}) == 30);
     CHECK(frameRate({false, false, true}) == 60);
-    CHECK(frameRate({false, true, true}) == 25);
+    CHECK(frameRate({false, true, true}) == 20);
     CHECK(frameRate({true, false, true}) == 5);
 }
 
@@ -118,9 +118,47 @@ TEST(input_shape_changes_are_spaced_out) {
 }
 
 TEST(frame_rate_drops_when_three_or_more_screens_are_drawn) {
-    CHECK(frameRate({false, false, false, 2}) == 25);
+    CHECK(frameRate({false, false, false, 2}) == 30);
     CHECK(frameRate({false, false, false, 3}) == 20);
     CHECK(frameRate({false, false, true, 3}) == 40);
     CHECK(frameRate({false, true, true, 3}) == 20);
     CHECK(frameRate({true, false, true, 3}) == 5);
+}
+
+TEST(hidden_floor_leaves_the_taskbar_strip_to_be_kept_clear) {
+    // A maximized window hides the whole floor line: the strip down to the screen edge is shut off.
+    Surface floor{kFloorBit | 0, 0, 1920, 1040, 40, {}};
+    PileField f;
+    std::vector<Clump> fallen;
+    f.sync({floor}, 0.1f, fallen);
+    const std::vector<Rect> strips = hiddenFloorStrips(f, {kMain});
+    CHECK(strips.size() == 1);
+    if (strips.empty()) return;
+    CHECK_NEAR(strips[0].l, 0.0f, 0.01f);
+    CHECK_NEAR(strips[0].r, 1920.0f, 0.01f);
+    CHECK_NEAR(strips[0].t, 1040.0f, 0.01f);
+    CHECK_NEAR(strips[0].b, 1080.0f, 0.01f);
+}
+
+TEST(visible_floor_stays_open_and_partly_hidden_floor_shuts_only_the_hidden_part) {
+    Surface open{kFloorBit | 0, 0, 1920, 1040, 40, {{0, 1920}}};
+    PileField f;
+    std::vector<Clump> fallen;
+    f.sync({open}, 0.1f, fallen);
+    CHECK(hiddenFloorStrips(f, {kMain}).empty());
+    Surface part{kFloorBit | 0, 0, 1920, 1040, 40, {{0, 600}, {1000, 1920}}};
+    f.sync({part}, 0.1f, fallen);
+    const std::vector<Rect> strips = hiddenFloorStrips(f, {kMain});
+    CHECK(strips.size() == 1);
+    if (strips.empty()) return;
+    CHECK_NEAR(strips[0].l, 600.0f, 0.01f);
+    CHECK_NEAR(strips[0].r, 1000.0f, 0.01f);
+}
+
+TEST(a_floor_at_the_screen_edge_has_no_strip) {
+    Surface floor{kFloorBit | 0, 0, 1920, 1080, 40, {}};  // taskbar on the side or hidden
+    PileField f;
+    std::vector<Clump> fallen;
+    f.sync({floor}, 0.1f, fallen);
+    CHECK(hiddenFloorStrips(f, {kMain}).empty());
 }

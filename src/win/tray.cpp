@@ -72,9 +72,17 @@ void Tray::showMenu(const MenuState& state) {
     item(menu, Command::ToggleOnWindows, L"창 위에도 쌓기", true, state.settings.onWindows);
     separator(menu);
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snowmen), L"눈사람 만들기");
-    item(menu, Command::CallPlow, L"제설차 부르기");
+    item(menu, Command::CallPlow, state.newYearDay && state.settings.newYear ? L"눈 쓰는 꼬마들 부르기" : L"제설차 부르기");
     item(menu, Command::ClearSnow, L"쌓인 눈 치우기");
     item(menu, Command::ClearSnowmen, L"눈사람 모두 치우기");
+    if (state.santaDay) {
+        separator(menu);
+        item(menu, Command::ToggleSanta, L"산타 할아버지 보기", true, state.settings.santa);
+    }
+    if (state.newYearDay) {
+        separator(menu);
+        item(menu, Command::ToggleNewYear, L"새해 장식 보기", true, state.settings.newYear);
+    }
     separator(menu);
     item(menu, Command::Help, L"사용법");
     item(menu, Command::Quit, L"끝내기");

@@ -34,6 +34,8 @@ std::vector<Rect> coverRects(const std::vector<WinInfo>& windows, const std::vec
 std::vector<Rect> floatingRects(const std::vector<WinInfo>& windows, const std::vector<Screen>& screens);
 // Whether a round bit of snow would overlap any of those areas.
 bool isCovered(Vec2 at, float radius, const std::vector<Rect>& covers);
+// What is left of a rectangle outside those areas, in pieces that do not overlap.
+std::vector<Rect> uncovered(const Rect& whole, const std::vector<Rect>& covers);
 // Whether a snowball or snowman there is behind a window, so it is not shown.
 // A thin overlap, like a maximized window spilling onto the next monitor, does not count.
 bool isBehind(const Rect& thing, const std::vector<Rect>& covers);

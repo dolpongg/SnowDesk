@@ -1,6 +1,6 @@
 # Builds, tests and zips the files people download into dist\.
 $ErrorActionPreference = 'Stop'
-$version = '1.1.1'
+$version = '1.2.0'
 powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\build.ps1" -Test
 if ($LASTEXITCODE -ne 0) { exit 1 }
 

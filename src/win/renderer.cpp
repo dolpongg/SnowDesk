@@ -4,11 +4,15 @@
 #include <cmath>
 
 #include "core/windows_model.h"
+#include "win/festive.h"
 
 namespace snow {
 namespace {
 
 constexpr float kSpriteSize = 12.0f;
+constexpr float kSolidDepth = 6.0f;  // piles this deep are drawn at full strength
+constexpr float kRimWidth = 1.0f;
+constexpr int kSettledDraws = 30;  // about a second without a change
 
 // Draws the flake picture and sets up batching.
 bool makeFlakeSprite(Graphics& g) {
@@ -39,8 +43,9 @@ bool makeFlakeSprite(Graphics& g) {
 }  // namespace
 
 bool Graphics::create() {
-    pileShapes.clear();  // outlines belong to the old factory
-    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+    pileShapes.clear();  // they belong to the old device
+    // So little is drawn that the driver's own worker threads cost more than they save: a third of all the CPU time.
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
     auto make = [&](D3D_DRIVER_TYPE type) {
         return D3D11CreateDevice(nullptr, type, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION,
                                  d3d.ReleaseAndGetAddressOf(), nullptr, nullptr);
@@ -99,7 +104,8 @@ ComPtr<ID2D1PathGeometry> buildPile(ID2D1Factory1* factory, const Surface& s, co
         auto close = [&] {
             if (!open) return;
             sink->AddLine({lastX, s.y});
-            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            // Left open so the rim is not drawn where the snow meets the window; the fill still closes it.
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
             open = false;
         };
         for (size_t i = 0; i < columns.size(); ++i) {
@@ -129,31 +135,49 @@ ComPtr<ID2D1PathGeometry> buildPile(ID2D1Factory1* factory, const Surface& s, co
 
 }  // namespace
 
-void drawPiles(Graphics& graphics, ID2D1DeviceContext* dc, const PileField& piles) {
+void drawPiles(Graphics& graphics, ID2D1DeviceContext* dc, const PileField& piles, const Rect& view) {
     ComPtr<ID2D1SolidColorBrush> fill, rim;
     dc->CreateSolidColorBrush(D2D1::ColorF(0.96f, 0.98f, 1.0f, 0.97f), &fill);
     dc->CreateSolidColorBrush(D2D1::ColorF(0.62f, 0.73f, 0.88f, 0.75f), &rim);
     if (!fill || !rim) return;
-    std::map<uint64_t, Graphics::PileShape> kept;
-    for (const Surface& s : piles.surfaces()) {
+    ComPtr<ID2D1DeviceContext1> realizing;
+    dc->QueryInterface(IID_PPV_ARGS(&realizing));
+    const std::vector<Surface>& surfaces = piles.surfaces();
+    // Piles that went away.
+    std::erase_if(graphics.pileShapes, [&](const auto& kept) {
+        return std::none_of(surfaces.begin(), surfaces.end(), [&](const Surface& s) { return s.id == kept.first; });
+    });
+    for (const Surface& s : surfaces) {
+        if (s.right <= view.l || s.left >= view.r || s.y <= view.t || s.y - s.maxDepth - 1.0f >= view.b) continue;
         const std::vector<float>& columns = piles.columns(s.id);
-        if (std::all_of(columns.begin(), columns.end(), [](float d) { return d < 0.3f; })) continue;
+        const float deepest = columns.empty() ? 0.0f : *std::max_element(columns.begin(), columns.end());
+        if (deepest < 0.3f) continue;
+        // Thin snow fades in, or it looks like a stray line along the window edge.
+        const float strength = std::min(1.0f, deepest / kSolidDepth);
+        fill->SetOpacity(strength);
+        rim->SetOpacity(strength * strength);
         const uint64_t key = outlineKey(s, columns);
-        Graphics::PileShape shape;
-        const auto old = graphics.pileShapes.find(s.id);
-        if (old != graphics.pileShapes.end() && old->second.key == key) {
-            shape = old->second;
-        } else {
+        Graphics::PileShape& shape = graphics.pileShapes[s.id];
+        if (shape.key != key) {
+            shape = {};
             shape.key = key;
             shape.path = buildPile(graphics.d2dFactory.Get(), s, columns);
         }
-        if (shape.path) {
-            dc->FillGeometry(shape.path.Get(), fill.Get());
-            dc->DrawGeometry(shape.path.Get(), rim.Get(), 1.0f);
+        if (shape.path && realizing && shape.draws < kSettledDraws && ++shape.draws == kSettledDraws) {
+            // Straight lines only, so the tolerance does not matter.
+            constexpr float kTolerance = D2D1_DEFAULT_FLATTENING_TOLERANCE;
+            realizing->CreateFilledGeometryRealization(shape.path.Get(), kTolerance, &shape.fill);
+            realizing->CreateStrokedGeometryRealization(shape.path.Get(), kTolerance, kRimWidth, nullptr, &shape.rim);
         }
-        kept[s.id] = shape;
+        if (!shape.path) continue;
+        if (shape.fill && shape.rim) {
+            realizing->DrawGeometryRealization(shape.fill.Get(), fill.Get());
+            realizing->DrawGeometryRealization(shape.rim.Get(), rim.Get());
+        } else {
+            dc->FillGeometry(shape.path.Get(), fill.Get());
+            dc->DrawGeometry(shape.path.Get(), rim.Get(), kRimWidth);
+        }
     }
-    graphics.pileShapes = std::move(kept);  // piles that went away drop out here
 }
 
 void drawClumps(ID2D1DeviceContext* dc, const std::vector<Clump>& clumps, const std::vector<Rect>& covers) {
@@ -318,14 +342,18 @@ void drawSnowmen(ID2D1DeviceContext* dc, const std::vector<Snowman>& snowmen, co
     }
 }
 
-void drawPlowButton(ID2D1DeviceContext* dc, const Rect& at) {
+void drawPlowButton(ID2D1DeviceContext* dc, const Rect& at, bool kids) {
     // Just the truck, a little smaller than the one that drives past.
     const Vec2 truck{(at.l + at.r) * 0.5f, at.b - 2.0f};
     D2D1_MATRIX_3X2_F before;
     dc->GetTransform(&before);
     dc->SetTransform(D2D1::Matrix3x2F::Scale(0.7f, 0.7f, {truck.x, truck.y}) *
                      *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
-    drawPlow(dc, truck);
+    if (kids) {
+        drawSweepers(dc, truck);
+    } else {
+        drawPlow(dc, truck);
+    }
     dc->SetTransform(before);
 }
 
